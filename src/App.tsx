@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AmbientBackground } from './components/AmbientBackground';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { AppProvider, useAppContext } from './context/AppContext';
@@ -79,12 +80,14 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <MotionConfig reducedMotion="user">
-        <HashRouter>
-          <AppShell />
-        </HashRouter>
-      </MotionConfig>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <MotionConfig reducedMotion="user">
+          <HashRouter>
+            <AppShell />
+          </HashRouter>
+        </MotionConfig>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

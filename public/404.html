@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — Vxcoders</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var match = path.match(/^(.*?)(\/(?:work(?:\/[^/]*)?|experience|services|about|request))\/?$/);
+        if (match) {
+          window.location.replace(
+            window.location.origin + match[1] + '/#' + match[2] + window.location.search
+          );
+        } else {
+          var base = path.endsWith('/') ? path : path.replace(/\/[^/]*$/, '/');
+          window.location.replace(window.location.origin + base);
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

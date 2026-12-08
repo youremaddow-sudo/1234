@@ -20,6 +20,28 @@ function createRoundedRectShape(width: number, height: number, radius: number) {
   return shape;
 }
 
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function drawPhoneScreenTexture(
   variant: 'student' | 'gym' | 'attendance',
   maxAnisotropy: number
@@ -86,16 +108,14 @@ function drawPhoneScreenTexture(
     ];
     cards.forEach((c) => {
       ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
-      ctx.beginPath();
-      ctx.roundRect(36, c.y, 440, 132, 24);
+      drawRoundedRectPath(ctx, 36, c.y, 440, 132, 24);
       ctx.fill();
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
       ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.fillStyle = c.color;
-      ctx.beginPath();
-      ctx.roundRect(56, c.y + 28, 10, 76, 5);
+      drawRoundedRectPath(ctx, 56, c.y + 28, 10, 76, 5);
       ctx.fill();
 
       ctx.fillStyle = '#f8fafc';
@@ -108,8 +128,7 @@ function drawPhoneScreenTexture(
 
     // Bottom GPA card
     ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
-    ctx.beginPath();
-    ctx.roundRect(36, 725, 440, 175, 28);
+    drawRoundedRectPath(ctx, 36, 725, 440, 175, 28);
     ctx.fill();
     ctx.fillStyle = '#38bdf8';
     ctx.font = '600 22px system-ui, sans-serif';
@@ -150,8 +169,7 @@ function drawPhoneScreenTexture(
     sets.forEach((label, idx) => {
       const y = 475 + idx * 120;
       ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
-      ctx.beginPath();
-      ctx.roundRect(36, y, 440, 96, 22);
+      drawRoundedRectPath(ctx, 36, y, 440, 96, 22);
       ctx.fill();
       ctx.fillStyle = '#f8fafc';
       ctx.font = '600 24px system-ui, sans-serif';
@@ -160,8 +178,7 @@ function drawPhoneScreenTexture(
   } else {
     // QR card
     ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-    ctx.beginPath();
-    ctx.roundRect(56, 240, 400, 420, 32);
+    drawRoundedRectPath(ctx, 56, 240, 400, 420, 32);
     ctx.fill();
     ctx.strokeStyle = 'rgba(6, 182, 212, 0.45)';
     ctx.lineWidth = 2;
@@ -169,8 +186,7 @@ function drawPhoneScreenTexture(
 
     // Stylized QR matrix
     ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.roundRect(116, 290, 280, 280, 18);
+    drawRoundedRectPath(ctx, 116, 290, 280, 280, 18);
     ctx.fill();
 
     ctx.fillStyle = '#0f172a';
@@ -191,8 +207,7 @@ function drawPhoneScreenTexture(
 
     // Bottom metrics row
     ctx.fillStyle = 'rgba(30, 41, 59, 0.8)';
-    ctx.beginPath();
-    ctx.roundRect(36, 705, 440, 160, 24);
+    drawRoundedRectPath(ctx, 36, 705, 440, 160, 24);
     ctx.fill();
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 20px system-ui, sans-serif';
@@ -309,304 +324,343 @@ export const HeroScene3D: React.FC = () => {
     const mount = containerRef.current;
     if (!mount) return;
 
-    // Detect software WebGL once cleanly
+    // Acquire a single WebGL context on the target canvas before constructing Three.js,
+    // so environments without WebGL fall back cleanly without THREE.WebGLRenderer errors.
+    const targetCanvas = document.createElement('canvas');
+    let glContext: WebGL2RenderingContext | WebGLRenderingContext | null = null;
+    try {
+      glContext =
+        (targetCanvas.getContext('webgl2', {
+          alpha: true,
+          antialias: true,
+          powerPreference: 'high-performance',
+        }) as WebGL2RenderingContext | null) ||
+        (targetCanvas.getContext('webgl2', { alpha: true }) as WebGL2RenderingContext | null) ||
+        (targetCanvas.getContext('webgl', { alpha: true }) as WebGLRenderingContext | null);
+    } catch {
+      glContext = null;
+    }
+
+    if (!glContext) {
+      setWebglFallback(true);
+      return;
+    }
+
     const isSoftwareGl = (() => {
       try {
-        const probe = document.createElement('canvas').getContext('webgl2');
-        if (!probe) return true;
-        const ext = probe.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param));
-        probe.getExtension('WEBGL_lose_context')?.loseContext();
+        if (!(glContext instanceof WebGL2RenderingContext)) return true;
+        const ext = glContext.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : glContext.RENDERER;
+        const gpu = String(glContext.getParameter(param));
         return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
       } catch {
         return true;
       }
     })();
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setWebglFallback(true);
-      return;
-    }
-
-    const canvas = renderer.domElement;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    mount.appendChild(canvas);
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-    const scene = new THREE.Scene();
-    const width = mount.clientWidth || 640;
-    const height = mount.clientHeight || 520;
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0.15, 8.6);
-    renderer.setSize(width, height, false);
-
-    // Mandatory Studio Environment Reflection
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTexture;
-    pmremGenerator.dispose();
-
-    // 3-Point Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.85);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
-    keyLight.position.set(5, 7, 6);
-    keyLight.castShadow = !isSoftwareGl;
-    scene.add(keyLight);
-
-    const rimPurple = new THREE.PointLight(0x8b5cf6, 8.0, 18, 2);
-    rimPurple.position.set(-4.5, 2.5, -2.5);
-    scene.add(rimPurple);
-
-    const rimCyan = new THREE.PointLight(0x06b6d4, 7.5, 18, 2);
-    rimCyan.position.set(4.5, -2.0, -2.0);
-    scene.add(rimCyan);
-
-    // Shared PBR Materials
-    const chassisMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1e293b,
-      metalness: 0.92,
-      roughness: 0.22,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.15,
-    });
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x050814,
-      metalness: 0.1,
-      roughness: 0.08,
-      clearcoat: 1.0,
-    });
-    const buttonMat = new THREE.MeshStandardMaterial({
-      color: 0x64748b,
-      metalness: 0.95,
-      roughness: 0.25,
-    });
-    const accentCyanMat = new THREE.MeshPhysicalMaterial({
-      color: 0x06b6d4,
-      metalness: 0.45,
-      roughness: 0.2,
-      clearcoat: 0.8,
-    });
-    const accentPurpleMat = new THREE.MeshPhysicalMaterial({
-      color: 0x7c3aed,
-      metalness: 0.65,
-      roughness: 0.25,
-      clearcoat: 0.7,
-    });
-    const accentBlueMat = new THREE.MeshPhysicalMaterial({
-      color: 0x2563eb,
-      metalness: 0.75,
-      roughness: 0.2,
-    });
-
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    let renderer: THREE.WebGLRenderer | null = null;
+    let canvas: HTMLCanvasElement | null = null;
+    let frameId = 0;
+    let disposed = false;
+    let cleanupListeners: (() => void) | null = null;
     const disposables: {
       geometries: THREE.BufferGeometry[];
       materials: THREE.Material[];
       textures: THREE.Texture[];
     } = {
       geometries: [],
-      materials: [chassisMat, glassMat, buttonMat, accentCyanMat, accentPurpleMat, accentBlueMat],
-      textures: [envTexture],
+      materials: [],
+      textures: [],
     };
 
-    const masterGroup = new THREE.Group();
-    scene.add(masterGroup);
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas: targetCanvas,
+        context: glContext,
+        antialias: !isSoftwareGl,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
 
-    // 3 Composite Phones
-    const centerPhone = buildPhoneAssembly('student', maxAnisotropy, chassisMat, glassMat, buttonMat);
-    const leftPhone = buildPhoneAssembly('gym', maxAnisotropy, chassisMat, glassMat, buttonMat);
-    const rightPhone = buildPhoneAssembly('attendance', maxAnisotropy, chassisMat, glassMat, buttonMat);
+      canvas = renderer.domElement;
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+      mount.appendChild(canvas);
 
-    [centerPhone, leftPhone, rightPhone].forEach((p) => {
-      disposables.geometries.push(...p.geometries);
-      disposables.materials.push(...p.materials);
-      disposables.textures.push(...p.textures);
-    });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    centerPhone.group.position.set(0, 0.08, 0.55);
-    centerPhone.group.rotation.set(-0.06, -0.14, 0.02);
-    centerPhone.group.scale.setScalar(1.02);
+      const scene = new THREE.Scene();
+      const width = mount.clientWidth || 640;
+      const height = mount.clientHeight || 520;
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+      camera.position.set(0, 0.15, 8.6);
+      renderer.setSize(width, height, false);
 
-    leftPhone.group.position.set(-1.95, -0.25, -0.65);
-    leftPhone.group.rotation.set(0.08, 0.38, 0.14);
-    leftPhone.group.scale.setScalar(0.82);
+      // Mandatory Studio Environment Reflection
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTexture;
+      pmremGenerator.dispose();
+      disposables.textures.push(envTexture);
 
-    rightPhone.group.position.set(1.98, 0.22, -0.58);
-    rightPhone.group.rotation.set(-0.1, -0.44, -0.12);
-    rightPhone.group.scale.setScalar(0.84);
+      // 3-Point Studio Lighting Rig
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.85);
+      scene.add(hemiLight);
 
-    masterGroup.add(centerPhone.group, leftPhone.group, rightPhone.group);
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
+      keyLight.position.set(5, 7, 6);
+      keyLight.castShadow = !isSoftwareGl;
+      scene.add(keyLight);
 
-    // Floating Geometric Shapes (Orbiting accents)
-    const torusGeo = new THREE.TorusGeometry(0.46, 0.085, 20, 48);
-    const octaGeo = new THREE.OctahedronGeometry(0.34, 0);
-    const icosaGeo = new THREE.IcosahedronGeometry(0.28, 0);
-    const ringGeo = new THREE.TorusGeometry(2.65, 0.018, 12, 96);
-    disposables.geometries.push(torusGeo, octaGeo, icosaGeo, ringGeo);
+      const rimPurple = new THREE.PointLight(0x8b5cf6, 8.0, 18, 2);
+      rimPurple.position.set(-4.5, 2.5, -2.5);
+      scene.add(rimPurple);
 
-    const torusMesh = new THREE.Mesh(torusGeo, accentCyanMat);
-    torusMesh.position.set(-2.3, 1.55, -0.2);
+      const rimCyan = new THREE.PointLight(0x06b6d4, 7.5, 18, 2);
+      rimCyan.position.set(4.5, -2.0, -2.0);
+      scene.add(rimCyan);
 
-    const octaMesh = new THREE.Mesh(octaGeo, accentPurpleMat);
-    octaMesh.position.set(2.35, -1.45, 0.25);
+      // Shared PBR Materials
+      const chassisMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        metalness: 0.92,
+        roughness: 0.22,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.15,
+      });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x050814,
+        metalness: 0.1,
+        roughness: 0.08,
+        clearcoat: 1.0,
+      });
+      const buttonMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        metalness: 0.95,
+        roughness: 0.25,
+      });
+      const accentCyanMat = new THREE.MeshPhysicalMaterial({
+        color: 0x06b6d4,
+        metalness: 0.45,
+        roughness: 0.2,
+        clearcoat: 0.8,
+      });
+      const accentPurpleMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7c3aed,
+        metalness: 0.65,
+        roughness: 0.25,
+        clearcoat: 0.7,
+      });
+      const accentBlueMat = new THREE.MeshPhysicalMaterial({
+        color: 0x2563eb,
+        metalness: 0.75,
+        roughness: 0.2,
+      });
 
-    const icosaMesh = new THREE.Mesh(icosaGeo, accentBlueMat);
-    icosaMesh.position.set(-1.35, -1.75, 0.7);
+      const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      disposables.materials.push(chassisMat, glassMat, buttonMat, accentCyanMat, accentPurpleMat, accentBlueMat);
 
-    const haloRing = new THREE.Mesh(ringGeo, accentBlueMat);
-    haloRing.rotation.set(Math.PI * 0.42, 0.25, 0);
-    haloRing.position.set(0, 0, -1.1);
+      const masterGroup = new THREE.Group();
+      scene.add(masterGroup);
 
-    masterGroup.add(torusMesh, octaMesh, icosaMesh, haloRing);
+      // 3 Composite Phones
+      const centerPhone = buildPhoneAssembly('student', maxAnisotropy, chassisMat, glassMat, buttonMat);
+      const leftPhone = buildPhoneAssembly('gym', maxAnisotropy, chassisMat, glassMat, buttonMat);
+      const rightPhone = buildPhoneAssembly('attendance', maxAnisotropy, chassisMat, glassMat, buttonMat);
 
-    // Pre-compile shaders on real GPU
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
+      [centerPhone, leftPhone, rightPhone].forEach((p) => {
+        disposables.geometries.push(...p.geometries);
+        disposables.materials.push(...p.materials);
+        disposables.textures.push(...p.textures);
+      });
 
-    // Pointer & touch tracking
-    const targetPointer = { x: 0, y: 0 };
-    const currentPointer = { x: 0, y: 0 };
+      centerPhone.group.position.set(0, 0.08, 0.55);
+      centerPhone.group.rotation.set(-0.06, -0.14, 0.02);
+      centerPhone.group.scale.setScalar(1.02);
 
-    const updatePointerFromClient = (clientX: number, clientY: number) => {
-      const rect = mount.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      targetPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      targetPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    };
+      leftPhone.group.position.set(-1.95, -0.25, -0.65);
+      leftPhone.group.rotation.set(0.08, 0.38, 0.14);
+      leftPhone.group.scale.setScalar(0.82);
 
-    const onPointerMove = (e: PointerEvent) => updatePointerFromClient(e.clientX, e.clientY);
-    const onTouchMove = (e: TouchEvent) => {
-      if (e.touches[0]) {
-        updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      rightPhone.group.position.set(1.98, 0.22, -0.58);
+      rightPhone.group.rotation.set(-0.1, -0.44, -0.12);
+      rightPhone.group.scale.setScalar(0.84);
+
+      masterGroup.add(centerPhone.group, leftPhone.group, rightPhone.group);
+
+      // Floating Geometric Shapes (Orbiting accents)
+      const torusGeo = new THREE.TorusGeometry(0.46, 0.085, 20, 48);
+      const octaGeo = new THREE.OctahedronGeometry(0.34, 0);
+      const icosaGeo = new THREE.IcosahedronGeometry(0.28, 0);
+      const ringGeo = new THREE.TorusGeometry(2.65, 0.018, 12, 96);
+      disposables.geometries.push(torusGeo, octaGeo, icosaGeo, ringGeo);
+
+      const torusMesh = new THREE.Mesh(torusGeo, accentCyanMat);
+      torusMesh.position.set(-2.3, 1.55, -0.2);
+
+      const octaMesh = new THREE.Mesh(octaGeo, accentPurpleMat);
+      octaMesh.position.set(2.35, -1.45, 0.25);
+
+      const icosaMesh = new THREE.Mesh(icosaGeo, accentBlueMat);
+      icosaMesh.position.set(-1.35, -1.75, 0.7);
+
+      const haloRing = new THREE.Mesh(ringGeo, accentBlueMat);
+      haloRing.rotation.set(Math.PI * 0.42, 0.25, 0);
+      haloRing.position.set(0, 0, -1.1);
+
+      masterGroup.add(torusMesh, octaMesh, icosaMesh, haloRing);
+
+      // Pre-compile shaders on real GPU
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
       }
-    };
-    const onPointerLeave = () => {
-      targetPointer.x = 0;
-      targetPointer.y = 0;
-    };
 
-    mount.addEventListener('pointermove', onPointerMove, { passive: true });
-    mount.addEventListener('touchstart', onTouchMove, { passive: true });
-    mount.addEventListener('touchmove', onTouchMove, { passive: true });
-    mount.addEventListener('pointerleave', onPointerLeave, { passive: true });
+      // Pointer & touch tracking
+      const targetPointer = { x: 0, y: 0 };
+      const currentPointer = { x: 0, y: 0 };
 
-    const onResize = () => {
-      if (!mount) return;
-      const w = mount.clientWidth || 640;
-      const h = mount.clientHeight || 520;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      if (reducedMotionRef.current) {
-        renderer.render(scene, camera);
-      }
-    };
-    window.addEventListener('resize', onResize);
+      const updatePointerFromClient = (clientX: number, clientY: number) => {
+        const rect = mount.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        targetPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        targetPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      };
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setWebglFallback(true);
-    };
-    canvas.addEventListener('webglcontextlost', onContextLost);
-
-    // Animation loop with software WebGL pacing
-    let frameId = 0;
-    let disposed = false;
-    const clock = new THREE.Clock();
-
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+      const onPointerMove = (e: PointerEvent) => updatePointerFromClient(e.clientX, e.clientY);
+      const onTouchMove = (e: TouchEvent) => {
+        if (e.touches[0]) {
+          updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
         }
       };
-      frameId = window.setTimeout(poll, 5);
-    }
+      const onPointerLeave = () => {
+        targetPointer.x = 0;
+        targetPointer.y = 0;
+      };
 
-    function tick() {
-      if (disposed) return;
-      const delta = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
+      mount.addEventListener('pointermove', onPointerMove, { passive: true });
+      mount.addEventListener('touchstart', onTouchMove, { passive: true });
+      mount.addEventListener('touchmove', onTouchMove, { passive: true });
+      mount.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
-      if (!reducedMotionRef.current) {
-        // Exponential damping toward pointer
-        currentPointer.x = THREE.MathUtils.damp(currentPointer.x, targetPointer.x, 4.5, delta);
-        currentPointer.y = THREE.MathUtils.damp(currentPointer.y, targetPointer.y, 4.5, delta);
+      const activeRenderer = renderer;
+      const onResize = () => {
+        if (!mount || disposed) return;
+        const w = mount.clientWidth || 640;
+        const h = mount.clientHeight || 520;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        activeRenderer.setSize(w, h, false);
+        if (reducedMotionRef.current) {
+          activeRenderer.render(scene, camera);
+        }
+      };
+      window.addEventListener('resize', onResize);
 
-        masterGroup.rotation.y = currentPointer.x * 0.34 + Math.sin(elapsed * 0.45) * 0.06;
-        masterGroup.rotation.x = -currentPointer.y * 0.22 + Math.cos(elapsed * 0.35) * 0.04;
+      const onContextLost = (e: Event) => {
+        e.preventDefault();
+        setWebglFallback(true);
+      };
+      canvas.addEventListener('webglcontextlost', onContextLost);
 
-        // Gentle vertical float
-        centerPhone.group.position.y = 0.08 + Math.sin(elapsed * 1.1) * 0.09;
-        leftPhone.group.position.y = -0.25 + Math.sin(elapsed * 1.0 + 1.4) * 0.11;
-        rightPhone.group.position.y = 0.22 + Math.sin(elapsed * 1.05 + 2.6) * 0.1;
+      cleanupListeners = () => {
+        window.removeEventListener('resize', onResize);
+        mount.removeEventListener('pointermove', onPointerMove);
+        mount.removeEventListener('touchstart', onTouchMove);
+        mount.removeEventListener('touchmove', onTouchMove);
+        mount.removeEventListener('pointerleave', onPointerLeave);
+        canvas?.removeEventListener('webglcontextlost', onContextLost);
+      };
 
-        // Orbiting geometric shapes
-        torusMesh.rotation.x = elapsed * 0.55;
-        torusMesh.rotation.y = elapsed * 0.4;
-        octaMesh.rotation.y = -elapsed * 0.6;
-        octaMesh.rotation.z = elapsed * 0.35;
-        icosaMesh.rotation.x = elapsed * 0.45;
-        icosaMesh.rotation.z = -elapsed * 0.5;
-        haloRing.rotation.z = elapsed * 0.15;
+      const clock = new THREE.Clock();
+
+      function afterDraw(cb: () => void) {
+        const gl = activeRenderer.getContext() as WebGL2RenderingContext | null;
+        if (!gl || typeof gl.fenceSync !== 'function') {
+          frameId = window.setTimeout(cb, 80);
+          return;
+        }
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (disposed) return;
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
       }
 
-      renderer.render(scene, camera);
+      function tick() {
+        if (disposed) return;
+        try {
+          const delta = Math.min(clock.getDelta(), 0.05);
+          const elapsed = clock.getElapsedTime();
 
-      if (!reducedMotionRef.current) {
-        if (isSoftwareGl) {
-          afterDraw(tick);
-        } else {
-          frameId = requestAnimationFrame(tick);
+          if (!reducedMotionRef.current) {
+            currentPointer.x = THREE.MathUtils.damp(currentPointer.x, targetPointer.x, 4.5, delta);
+            currentPointer.y = THREE.MathUtils.damp(currentPointer.y, targetPointer.y, 4.5, delta);
+
+            masterGroup.rotation.y = currentPointer.x * 0.34 + Math.sin(elapsed * 0.45) * 0.06;
+            masterGroup.rotation.x = -currentPointer.y * 0.22 + Math.cos(elapsed * 0.35) * 0.04;
+
+            centerPhone.group.position.y = 0.08 + Math.sin(elapsed * 1.1) * 0.09;
+            leftPhone.group.position.y = -0.25 + Math.sin(elapsed * 1.0 + 1.4) * 0.11;
+            rightPhone.group.position.y = 0.22 + Math.sin(elapsed * 1.05 + 2.6) * 0.1;
+
+            torusMesh.rotation.x = elapsed * 0.55;
+            torusMesh.rotation.y = elapsed * 0.4;
+            octaMesh.rotation.y = -elapsed * 0.6;
+            octaMesh.rotation.z = elapsed * 0.35;
+            icosaMesh.rotation.x = elapsed * 0.45;
+            icosaMesh.rotation.z = -elapsed * 0.5;
+            haloRing.rotation.z = elapsed * 0.15;
+          }
+
+          activeRenderer.render(scene, camera);
+
+          if (!reducedMotionRef.current) {
+            if (isSoftwareGl) {
+              afterDraw(tick);
+            } else {
+              frameId = requestAnimationFrame(tick);
+            }
+          }
+        } catch {
+          setWebglFallback(true);
         }
       }
-    }
 
-    tick();
+      tick();
+    } catch {
+      if (canvas && canvas.parentNode === mount) {
+        mount.removeChild(canvas);
+      }
+      renderer?.dispose();
+      setWebglFallback(true);
+      return;
+    }
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
-      window.removeEventListener('resize', onResize);
-      mount.removeEventListener('pointermove', onPointerMove);
-      mount.removeEventListener('touchstart', onTouchMove);
-      mount.removeEventListener('touchmove', onTouchMove);
-      mount.removeEventListener('pointerleave', onPointerLeave);
-      canvas.removeEventListener('webglcontextlost', onContextLost);
+      cleanupListeners?.();
 
       disposables.geometries.forEach((g) => g.dispose());
       disposables.materials.forEach((m) => m.dispose());
       disposables.textures.forEach((t) => t.dispose());
-      renderer.dispose();
-      if (canvas.parentNode === mount) {
+      renderer?.dispose();
+      if (canvas && canvas.parentNode === mount) {
         mount.removeChild(canvas);
       }
     };

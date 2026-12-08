@@ -1,12 +1,17 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Link } from 'react-router-dom';
+import universityHelperImg from '../assets/images/app_university_helper_1796719139194.jpg';
 import { AppVisualCard } from '../components/AppVisualCard';
-import { HeroScene3D } from '../components/HeroScene3D';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { AnimatedCounter, TiltCard } from '../components/InteractivePrimitives';
 import { useAppContext } from '../context/AppContext';
 import { APPS_DATA, STUDIO_STATS } from '../data/portfolio';
+
+const HeroScene3D = lazy(() =>
+  import('../components/HeroScene3D').then((m) => ({ default: m.HeroScene3D }))
+);
 
 export const HomePage: React.FC = () => {
   const { lang, t, isRtl, reducedMotion } = useAppContext();
@@ -62,7 +67,33 @@ export const HomePage: React.FC = () => {
 
           {/* Right Interactive 3D Showcase */}
           <motion.div style={{ y: heroParallaxY }} className="lg:col-span-6 space-y-2">
-            <HeroScene3D />
+            <ErrorBoundary
+              fallback={
+                <div className="relative flex h-[420px] lg:h-[520px] w-full items-center justify-center rounded-3xl glass-panel overflow-hidden p-8">
+                  <img
+                    src={universityHelperImg}
+                    alt="Vxcoders mobile and web application showcase"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full rounded-2xl object-cover"
+                  />
+                </div>
+              }
+            >
+              <Suspense
+                fallback={
+                  <div className="relative flex h-[420px] sm:h-[480px] lg:h-[540px] w-full items-center justify-center rounded-3xl glass-panel overflow-hidden p-8">
+                    <img
+                      src={universityHelperImg}
+                      alt="Vxcoders mobile and web application showcase"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full rounded-2xl object-cover opacity-80"
+                    />
+                  </div>
+                }
+              >
+                <HeroScene3D />
+              </Suspense>
+            </ErrorBoundary>
             <p className="text-center text-xs text-slate-500 dark:text-slate-400">
               {t.home.interactiveHint}
             </p>
