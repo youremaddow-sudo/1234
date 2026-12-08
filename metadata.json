@@ -1,0 +1,6 @@
+{
+  "name": "Vxcoders",
+  "description": "Vxcoders designs and builds modern mobile apps, web platforms, and digital experiences across Hargeisa, Mogadishu, and Jigjiga.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
