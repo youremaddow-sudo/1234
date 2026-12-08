@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import universityHelperImg from '../assets/images/app_university_helper_1796719139194.jpg';
 import { useAppContext } from '../context/AppContext';
 
 function createRoundedRectShape(width: number, height: number, radius: number) {
@@ -615,7 +616,7 @@ export const HeroScene3D: React.FC = () => {
     return (
       <div className="relative flex h-[420px] lg:h-[520px] w-full items-center justify-center rounded-3xl glass-panel overflow-hidden p-8">
         <img
-          src="/src/assets/images/app_university_helper_1796719139194.jpg"
+          src={universityHelperImg}
           alt="Vxcoders mobile and web application showcase"
           referrerPolicy="no-referrer"
           className="h-full w-full rounded-2xl object-cover"

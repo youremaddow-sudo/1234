@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AmbientBackground } from './components/AmbientBackground';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
@@ -81,9 +81,9 @@ export default function App() {
   return (
     <AppProvider>
       <MotionConfig reducedMotion="user">
-        <BrowserRouter>
+        <HashRouter>
           <AppShell />
-        </BrowserRouter>
+        </HashRouter>
       </MotionConfig>
     </AppProvider>
   );

@@ -1,3 +1,9 @@
+import universityHelperImg from '../assets/images/app_university_helper_1796719139194.jpg';
+import gymAssistantImg from '../assets/images/app_gym_assistant_1796719140321.jpg';
+import attendanceTrackerImg from '../assets/images/app_attendance_tracker_1796719139564.jpg';
+import cafeHotelMenuImg from '../assets/images/app_cafe_hotel_menu_1796719141377.jpg';
+import campusCommerceImg from '../assets/images/app_campus_commerce_1796719142723.jpg';
+
 export type LanguageCode = 'en' | 'so' | 'am' | 'ar';
 
 export interface LocalizedText {
@@ -97,7 +103,7 @@ export const APPS_DATA: AppProject[] = [
     usersCount: 1850,
     platforms: ['iOS', 'Android', 'Web'],
     stack: ['React Native', 'TypeScript', 'Node.js', 'PostgreSQL'],
-    image: '/src/assets/images/app_university_helper_1796719139194.jpg',
+    image: universityHelperImg,
     accentGradient: 'from-blue-600 via-indigo-600 to-cyan-500',
     title: {
       en: 'UniMate Student Helper',
@@ -177,7 +183,7 @@ export const APPS_DATA: AppProject[] = [
     usersCount: 1150,
     platforms: ['iOS', 'Android'],
     stack: ['Flutter', 'TypeScript', 'Firebase', 'REST API'],
-    image: '/src/assets/images/app_gym_assistant_1796719140321.jpg',
+    image: gymAssistantImg,
     accentGradient: 'from-violet-600 via-purple-600 to-cyan-500',
     title: {
       en: 'FitPulse Gym Assistant',
@@ -257,7 +263,7 @@ export const APPS_DATA: AppProject[] = [
     usersCount: 1400,
     platforms: ['Web', 'Android', 'iOS'],
     stack: ['React', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-    image: '/src/assets/images/app_attendance_tracker_1796719139564.jpg',
+    image: attendanceTrackerImg,
     accentGradient: 'from-cyan-500 via-blue-600 to-indigo-600',
     title: {
       en: 'AttendQR Attendance Tracker',
@@ -337,7 +343,7 @@ export const APPS_DATA: AppProject[] = [
     usersCount: 450,
     platforms: ['Web', 'iOS', 'Android'],
     stack: ['React', 'TypeScript', 'Express', 'WebSockets'],
-    image: '/src/assets/images/app_cafe_hotel_menu_1796719141377.jpg',
+    image: cafeHotelMenuImg,
     accentGradient: 'from-blue-500 via-purple-500 to-cyan-400',
     title: {
       en: 'Qahwa Cafe & Hotel Menu',
@@ -417,7 +423,7 @@ export const APPS_DATA: AppProject[] = [
     usersCount: 420,
     platforms: ['Android', 'iOS', 'Web'],
     stack: ['React Native', 'TypeScript', 'Node.js', 'Maps API'],
-    image: '/src/assets/images/app_campus_commerce_1796719142723.jpg',
+    image: campusCommerceImg,
     accentGradient: 'from-indigo-600 via-blue-600 to-cyan-500',
     title: {
       en: 'HubShip Local Dispatch',

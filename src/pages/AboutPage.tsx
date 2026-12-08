@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import studioTeamImg from '../assets/images/vxcoders_studio_team_1796719141355.jpg';
 import { TiltCard } from '../components/InteractivePrimitives';
 import { useAppContext } from '../context/AppContext';
 import { SKILLS_AND_TOOLS, TEAM_MEMBERS } from '../data/portfolio';
@@ -37,7 +38,7 @@ export const AboutPage: React.FC = () => {
         <div className="lg:col-span-6">
           <div className="h-full min-h-[300px] overflow-hidden rounded-3xl glass-panel">
             <img
-              src="/src/assets/images/vxcoders_studio_team_1796719141355.jpg"
+              src={studioTeamImg}
               alt="Vxcoders engineering and design team collaborating"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
